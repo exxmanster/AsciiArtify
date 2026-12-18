@@ -11,6 +11,12 @@ cd "$(dirname "$0")"
 
 CLUSTER=asciiartify
 PORT=${PORT:-8088}
+# The demo deletes its cluster at the end, so never touch one that is already there.
+if k3d cluster get "$CLUSTER" >/dev/null 2>&1; then
+  echo "Cluster $CLUSTER already exists. Delete it first: k3d cluster delete $CLUSTER" >&2
+  exit 1
+fi
+
 # A separate kubeconfig, so the demo never touches ~/.kube/config.
 KUBECONFIG=$(mktemp)
 export KUBECONFIG

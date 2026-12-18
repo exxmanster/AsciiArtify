@@ -1,0 +1,21 @@
+# Smoke test for Argo CD: deploy Hello World from this repository.
+# Sync is manual on purpose, so you can see OutOfSync turn into Synced in the UI.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: hello
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/exxmanster/AsciiArtify.git
+    targetRevision: main
+    path: doc/demo
+    directory:
+      include: hello.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: demo
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true
