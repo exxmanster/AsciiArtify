@@ -10,6 +10,7 @@
 #   asciinema rec --overwrite -i 2 --window-size 100x30 -c ./doc/demo/argocd.sh doc/demo/argocd.cast
 #   agg --theme github-dark --font-size 16 doc/demo/argocd.cast doc/demo/argocd.gif
 set -euo pipefail
+. "$(dirname "$0")/lib.sh"
 
 CLUSTER=asciiartify
 K3S_IMAGE=rancher/k3s:v1.35.5-k3s1
@@ -24,33 +25,8 @@ if k3d cluster get "$CLUSTER" >/dev/null 2>&1; then
   exit 1
 fi
 
-# A busy port is not always an error: on macOS port-forward can silently take over localhost.
-for port in "$APP_PORT" "$UI_PORT"; do
-  if (exec 3<>"/dev/tcp/localhost/$port") 2>/dev/null; then
-    echo "Port $port is busy. Choose another one: APP_PORT=9088 UI_PORT=9443 $0" >&2
-    exit 1
-  fi
-done
-
-PF_PID=
-cleanup() { [ -z "$PF_PID" ] || kill "$PF_PID" 2>/dev/null || true; }
-trap cleanup EXIT
-
-say() { printf '\n\033[1;36m# %s\033[0m\n' "$*"; sleep 1; }
-
-# Print a command as if it was typed, then run it.
-run() {
-  local i
-  printf '\033[1;32m$\033[0m '
-  for ((i = 0; i < ${#1}; i++)); do
-    printf '%s' "${1:i:1}"
-    sleep 0.03
-  done
-  sleep 0.4
-  printf '\n'
-  eval "$1"
-  sleep 1.2
-}
+need_free_port "$APP_PORT" APP_PORT
+need_free_port "$UI_PORT" UI_PORT
 
 say "1. Create a cluster with a pinned Kubernetes version"
 run "k3d cluster create $CLUSTER --image $K3S_IMAGE -p $APP_PORT:80@loadbalancer"
@@ -70,12 +46,7 @@ run "kubectl get secret -n argocd argocd-initial-admin-secret \\
   -o jsonpath='{.data.password}' | base64 -d | wc -c"
 
 say "5. Open access to the web UI and check that it answers"
-run "kubectl port-forward -n argocd svc/argocd-server $UI_PORT:443 >/dev/null &"
-PF_PID=$!
-until curl -sk -o /dev/null "https://localhost:$UI_PORT"; do
-  kill -0 "$PF_PID" 2>/dev/null || { echo "port-forward failed, is port $UI_PORT free?" >&2; exit 1; }
-  sleep 0.5
-done
+forward "https://localhost:$UI_PORT" -n argocd svc/argocd-server "$UI_PORT:443"
 run "curl -sk -o /dev/null -w 'HTTP %{http_code}\n' https://localhost:$UI_PORT"
 
 say "Argo CD is ready: open https://localhost:$UI_PORT, user admin. Ctrl+C closes access"

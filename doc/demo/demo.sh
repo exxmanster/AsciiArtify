@@ -8,6 +8,7 @@
 #   agg --theme github-dark --font-size 16 doc/demo/demo.cast doc/demo/demo.gif
 set -euo pipefail
 cd "$(dirname "$0")"
+. ./lib.sh
 
 CLUSTER=asciiartify
 PORT=${PORT:-8088}
@@ -25,22 +26,6 @@ cleanup() {
   rm -f "$KUBECONFIG"
 }
 trap cleanup EXIT
-
-say() { printf '\n\033[1;36m# %s\033[0m\n' "$*"; sleep 1; }
-
-# Print a command as if it was typed, then run it.
-run() {
-  local i
-  printf '\033[1;32m$\033[0m '
-  for ((i = 0; i < ${#1}; i++)); do
-    printf '%s' "${1:i:1}"
-    sleep 0.03
-  done
-  sleep 0.4
-  printf '\n'
-  eval "$1"
-  sleep 1.2
-}
 
 say "1. Create a cluster: 1 server + 2 agents, port $PORT goes to the ingress"
 run "k3d cluster create $CLUSTER --agents 2 -p $PORT:80@loadbalancer"
