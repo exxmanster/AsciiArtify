@@ -1,0 +1,74 @@
+#!/bin/bash
+# kubectl plugin: CPU and memory usage of pods or nodes.
+# Output format: Resource, Namespace, Name, CPU, Memory
+# How to install and use it: scripts/README.md or "kubectl kubeplugin --help"
+
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+Print CPU and memory usage as "Resource, Namespace, Name, CPU, Memory".
+
+Usage:
+  kubectl kubeplugin [pods|nodes] [-n NAMESPACE]
+
+Options:
+  -n, --namespace NAMESPACE   namespace of the pods (default: the current one)
+  -h, --help                  show this help
+
+Examples:
+  kubectl kubeplugin pods -n kube-system
+  kubectl kubeplugin nodes
+
+The cluster must run metrics-server, the same as for "kubectl top".
+EOF
+}
+
+fail() {
+  echo "error: $1" >&2
+  echo 'See "kubectl kubeplugin --help"' >&2
+  exit 1
+}
+
+# 1. Read the arguments
+RESOURCE_TYPE=pods
+NAMESPACE=
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    po | pod | pods) RESOURCE_TYPE=pods ;;
+    no | node | nodes) RESOURCE_TYPE=nodes ;;
+    -n | --namespace)
+      [ -n "${2:-}" ] || fail "$1 needs a namespace"
+      NAMESPACE=$2
+      shift
+      ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    *) fail "unknown argument: $1" ;;
+  esac
+  shift
+done
+
+# 2. Retrieve resource usage statistics from Kubernetes
+if [ "$RESOURCE_TYPE" = nodes ]; then
+  # Nodes have no namespace, and their memory is in the fourth column: name, cpu, cpu%, memory, memory%
+  NAMESPACE=-
+  STATS=$(kubectl top nodes --no-headers | awk '{print $1, $2, $4}')
+else
+  if [ -z "$NAMESPACE" ]; then
+    NAMESPACE=$(kubectl config view --minify -o jsonpath='{..namespace}')
+    NAMESPACE=${NAMESPACE:-default}
+  fi
+  STATS=$(kubectl top pods -n "$NAMESPACE" --no-headers)
+fi
+
+# 3. Output the statistics to the console
+echo "Resource, Namespace, Name, CPU, Memory"
+while read -r NAME CPU MEMORY; do
+  if [ -n "$NAME" ]; then
+    echo "$RESOURCE_TYPE, $NAMESPACE, $NAME, $CPU, $MEMORY"
+  fi
+done <<< "$STATS"
