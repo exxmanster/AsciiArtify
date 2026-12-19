@@ -10,6 +10,8 @@ Git.
   альтернатива, демо та рекомендація для PoC.
 - [doc/POC.md](doc/POC.md): ArgoCD на k3d: встановлення, доступ до інтерфейсу, перевірка на тестовому застосунку.
 - [doc/MVP.md](doc/MVP.md): застосунок під керуванням ArgoCD: демо роботи та автоматичної синхронізації.
+- [doc/Release.md](doc/Release.md): випуск нової версії через Canary і Blue-Green, моніторинг в UptimeRobot і публічна
+  сторінка статусу.
 - [scripts/README.md](scripts/README.md): `kubeplugin`, плагін для `kubectl` зі статистикою процесора й пам'яті.
 
 ## Демо

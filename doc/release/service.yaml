@@ -1,0 +1,13 @@
+# Трафік іде на поди, які збігаються з selector. Canary і Blue-Green змінюють лише його.
+apiVersion: v1
+kind: Service
+metadata:
+  name: demo
+spec:
+  type: LoadBalancer
+  selector:
+    app: demo
+    version: v1.0.0
+  ports:
+    - port: 80
+      targetPort: 8080
